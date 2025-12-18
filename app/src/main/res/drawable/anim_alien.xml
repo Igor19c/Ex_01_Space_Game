@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<animation-list xmlns:android="http://schemas.android.com/apk/res/android"
+    android:oneshot="false">
+
+    <item
+        android:drawable="@drawable/f_alien_01"
+        android:duration="40" />
+    <item
+        android:drawable="@drawable/f_alien_02"
+        android:duration="40" />
+    <item
+        android:drawable="@drawable/f_alien_03"
+        android:duration="40" />
+    <item
+        android:drawable="@drawable/f_alien_04"
+        android:duration="40" />
+    <item
+        android:drawable="@drawable/f_alien_05"
+        android:duration="40" />
+    <item
+        android:drawable="@drawable/f_alien_06"
+        android:duration="40" />
+    <item
+        android:drawable="@drawable/f_alien_07"
+        android:duration="40" />
+    <item
+        android:drawable="@drawable/f_alien_08"
+        android:duration="40" />
+    <item
+        android:drawable="@drawable/f_alien_09"
+        android:duration="40" />
+    <item
+        android:drawable="@drawable/f_alien_10"
+        android:duration="40" />
+    <item
+        android:drawable="@drawable/f_alien_11"
+        android:duration="40" />
+    <item
+        android:drawable="@drawable/f_alien_12"
+        android:duration="40" />
+    <item
+        android:drawable="@drawable/f_alien_13"
+        android:duration="40" />
+    <item
+        android:drawable="@drawable/f_alien_14"
+        android:duration="40" />
+    <item
+        android:drawable="@drawable/f_alien_15"
+        android:duration="40" />
+    <item
+        android:drawable="@drawable/f_alien_16"
+        android:duration="40" />
+    <item
+        android:drawable="@drawable/f_alien_17"
+        android:duration="40" />
+    <item
+        android:drawable="@drawable/f_alien_18"
+        android:duration="40" />
+    <item
+        android:drawable="@drawable/f_alien_19"
+        android:duration="40" />
+    <item
+        android:drawable="@drawable/f_alien_20"
+        android:duration="40" />
+    <item
+        android:drawable="@drawable/f_alien_21"
+        android:duration="40" />
+    <item
+        android:drawable="@drawable/f_alien_22"
+        android:duration="40" />
+    <item
+        android:drawable="@drawable/f_alien_23"
+        android:duration="40" />
+</animation-list>
