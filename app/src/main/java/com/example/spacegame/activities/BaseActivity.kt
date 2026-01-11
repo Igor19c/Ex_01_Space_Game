@@ -1,6 +1,6 @@
-package com.example.spacegame
+package com.example.spacegame.activities
 
-import android.net.Uri
+import android.content.pm.ActivityInfo
 import android.view.View
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.WindowCompat
@@ -10,6 +10,7 @@ import androidx.core.view.WindowInsetsControllerCompat
 abstract class BaseActivity : AppCompatActivity() {
 
     protected fun hideSystemBars(view: View) {
+        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
         WindowCompat.setDecorFitsSystemWindows(window, false)
 
         val windowInsetsController = WindowInsetsControllerCompat(window, view)

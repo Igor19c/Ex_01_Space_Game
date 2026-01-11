@@ -1,4 +1,4 @@
-package com.example.spacegame
+package com.example.spacegame.utils
 
 import android.app.Application
 import android.content.Context
@@ -11,7 +11,8 @@ import android.os.Vibrator
 import android.os.VibratorManager
 import android.widget.Toast
 import androidx.annotation.RawRes
-import com.example.spacegame.databinding.ActivityMainBinding
+import com.example.spacegame.R
+import com.example.spacegame.databinding.ActivityGameBinding
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -57,7 +58,7 @@ class EffectManager private constructor(context: Context) {
 
     private val contextRef = WeakReference(context)
 
-    fun setupVideoBackground(binding: ActivityMainBinding) {
+    fun setupVideoBackground(binding: ActivityGameBinding) {
         val context = contextRef.get() ?: return
         val uri = Uri.parse("android.resource://${context.packageName}/${gameBackgroundVideo}")
 

@@ -1,37 +1,29 @@
 package com.example.spacegame
 
-import android.graphics.drawable.AnimationDrawable
-import android.view.View
-import android.widget.ImageView
+import com.example.spacegame.interfaces.GameListener
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 
 class GameManager private constructor(
-    private val gameMap: Array<Array<ImageView>>,
-    private val hearts: List<ImageView>,
-    private val effectManager: EffectManager
+    private val listener: GameListener
 ) {
 
     companion object {
-
         @Volatile
         private var instance: GameManager? = null
 
-        fun init(
-            gameMap: Array<Array<ImageView>>,
-            hearts: List<ImageView>,
-            effectManager: EffectManager
-        ) {
+        fun init(listener: GameListener) {
             if (instance == null) {
                 synchronized(this) {
                     if (instance == null) {
-                        instance = GameManager(gameMap, hearts, effectManager)
+                        instance = GameManager(listener)
                     }
                 }
             }
@@ -39,41 +31,58 @@ class GameManager private constructor(
 
         fun getInstance(): GameManager {
             return instance ?: throw kotlin.IllegalStateException(
-                "GameManager must be initialized by calling init(context) before use."
+                "GameManager must be initialized before use."
             )
         }
 
-        const val maxLives = 3
-        const val maxColumns = 3
-        const val maxRows = 5
-        const val DELAY: Long = 1000
+        const val maxColumns = 5
+        const val maxRows = 7
+        var DELAY: Long = 1000
+        val GAME_TYPE_KEY = "GAME_TYPE_KEY"
+        val GAME_TYPE_SENSORS = 0
+        val GAME_TYPE_BUTTONS = 1
+        val GAME_SPEED_KEY = "GAME_SPEED_KEY"
+        val GAME_SPEED_SLOW: Long = 1000
+        val GAME_SPEED_FAST: Long = 500
     }
 
-    private var spaceShipColumn = 1
+    private var spaceShipColumn = 2
     private var lives = 3
-    private val redHeart = R.drawable.ic_heart_red
-    private val whiteHeart = R.drawable.ic_heart_white
-    private val objList = listOf(R.drawable.ic_asteroid_obstacle, R.drawable.anim_alien)
+    private var distance = 0
+    private var score = 0
+    
+    private val logicalMap = Array(maxRows) { IntArray(maxColumns) { 0 } }
+
+    private val objList = listOf(R.drawable.ic_asteroid_obstacle, R.drawable.anim_alien, R.drawable.anim_star)
     private val obstacleSound = R.raw.sound_obstacle_hit
+    private val starSound = R.raw.sound_star
     private val hero = R.drawable.anim_space_ship
+    private val gameOverSound = R.raw.sound_game_over
     private var isGamePaused = false
     private val gameScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
-    fun startGame() {
+    fun startGame(gameSpeed: Long) {
+        DELAY = gameSpeed
         lives = 3
+        distance = 0
+        score = 0
         isGamePaused = false
+        
+        for (r in 0 until maxRows) {
+            for (c in 0 until maxColumns) {
+                logicalMap[r][c] = 0
+                listener.onCellUpdate(r, c, null, false, false)
+            }
+        }
+        
+        listener.onLivesUpdate(lives)
         placeShip(spaceShipColumn)
         spawnTimer()
+        distanceUpdate()
     }
 
-    fun pauseGame() {
-        isGamePaused = true
-    }
-
-    fun resumeGame() {
-        isGamePaused = false
-    }
-
+    fun pauseGame() { isGamePaused = true }
+    fun resumeGame() { isGamePaused = false }
     fun destroyGame() {
         gameScope.cancel()
         instance = null
@@ -91,113 +100,127 @@ class GameManager private constructor(
 
     private fun placeShip(oldColumn: Int) {
         val shipRow = maxRows - 1
-        val oldShipCell = gameMap[shipRow][oldColumn]
-        (oldShipCell.drawable as? AnimationDrawable)?.stop()
-        oldShipCell.visibility = View.INVISIBLE
+        
+        logicalMap[shipRow][oldColumn] = 0
+        listener.onCellUpdate(shipRow, oldColumn, null, false, false)
 
-        val currentShipCell = gameMap[shipRow][spaceShipColumn]
-        if (currentShipCell.visibility == View.VISIBLE) {
-            crush()
+        val itemInNewCell = logicalMap[shipRow][spaceShipColumn]
+        if (itemInNewCell != 0 && itemInNewCell != hero) {
+            crush(itemInNewCell)
         }
 
-        currentShipCell.setImageResource(hero)
-        val animationDrawable = currentShipCell.drawable as AnimationDrawable
-        animationDrawable.start()
-
-        currentShipCell.visibility = View.VISIBLE
+        logicalMap[shipRow][spaceShipColumn] = hero
+        listener.onCellUpdate(shipRow, spaceShipColumn, hero, true, true)
     }
 
     private fun spawnTimer() {
-        gameScope.launch() {
+        gameScope.launch {
             while (isActive) {
                 waitForGameResumed()
                 spawnObj()
-                delay(DELAY * 2)
-
+                pauseAwareDelay(DELAY * 2)
             }
         }
     }
 
     private fun spawnObj() {
-        val spawnRow = 0
         val spawnColumn = (0 until maxColumns).random()
         val objID = objList.random()
-
-        val cellToSpawnIn = gameMap[spawnRow][spawnColumn]
-
-        cellToSpawnIn.setImageResource(objID)
-        cellToSpawnIn.visibility = View.VISIBLE
-        (cellToSpawnIn.drawable as? AnimationDrawable)?.start()
-
+        
+        logicalMap[0][spawnColumn] = objID
+        listener.onCellUpdate(0, spawnColumn, objID, true, objID != objList[0])
+        
         moveObj(spawnColumn, objID)
     }
 
+    private fun distanceUpdate() {
+        gameScope.launch {
+            while (isActive) {
+                waitForGameResumed()
+                pauseAwareDelay(DELAY)
+                score++
+                distance++
+                listener.onUpdateScore(score)
+                listener.onUpdateDistance(distance)
+            }
+        }
+    }
 
     private fun moveObj(spawnColumn: Int, objID: Int) {
-        gameScope.launch() {
-            waitForGameResumed()
-            delay(DELAY)
-            waitForGameResumed()
+        gameScope.launch {
+            pauseAwareDelay(DELAY)
 
             for (row in 1 until maxRows) {
                 waitForGameResumed()
-                val previousCell = gameMap[row - 1][spawnColumn]
-                (previousCell.drawable as? AnimationDrawable)?.stop()
-                previousCell.visibility = View.INVISIBLE
-                val currentCell = gameMap[row][spawnColumn]
+                
+                if (logicalMap[row - 1][spawnColumn] != hero) {
+                    logicalMap[row - 1][spawnColumn] = 0
+                    listener.onCellUpdate(row - 1, spawnColumn, null, false, false)
+                }
 
-                if (currentCell.visibility == View.INVISIBLE) {
-                    setObject(currentCell, objID)
-                    delay(DELAY)
-                    waitForGameResumed()
-                    handleEndOfTrack(currentCell, row, spawnColumn)
+                val isAtShipRow = (row == maxRows - 1 && spawnColumn == spaceShipColumn)
+                if (isAtShipRow) {
+                    crush(objID)
+                    break 
+                }
 
+                if (logicalMap[row][spawnColumn] == 0) {
+                    logicalMap[row][spawnColumn] = objID
+                    listener.onCellUpdate(row, spawnColumn, objID, true, objID != objList[0])
+                    
+                    pauseAwareDelay(DELAY)
+                    
+                    if (row == maxRows - 1) {
+                        if (logicalMap[row][spawnColumn] != hero) {
+                            logicalMap[row][spawnColumn] = 0
+                            listener.onCellUpdate(row, spawnColumn, null, false, false)
+                        }
+                    }
                 } else {
-                    crush()
+                    crush(objID)
                     break
                 }
             }
         }
     }
 
-    private fun handleEndOfTrack(cell: ImageView, row: Int, column: Int) {
-        if (row == maxRows - 1 && column != spaceShipColumn) {
-            (cell.drawable as? AnimationDrawable)?.stop()
-            cell.visibility = View.INVISIBLE
+    private fun crush(objID: Int) {
+        if (objID == objList[0] || objID == objList[1]) {
+            listener.onPlaySound(obstacleSound)
+            listener.onVibrate(500)
+            lives--
+            listener.onLivesUpdate(lives)
+            listener.onShowToast("HIT")
+            
+            if (lives < 1) {
+                listener.onShowToast("DEATH")
+                gameScope.cancel()
+                listener.onEndGame(distance.toString() + "m", score, gameOverSound)
+            }
+        } else if (objID == objList[2]) {
+            score += 10
+            listener.onPlaySound(starSound)
+            listener.onVibrate(500)
+            listener.onUpdateScore(score)
+            listener.onShowToast("BONUS")
         }
-    }
-
-    private fun setObject(cell: ImageView, objID: Int) {
-        cell.setImageResource(objID)
-        cell.visibility = View.VISIBLE
-        (cell.drawable as? AnimationDrawable)?.start()
-    }
-
-    private fun crush() {
-        effectManager.playSoundEffect(obstacleSound)
-        effectManager.makeVibration(500)
-        lives--
-        updateHearts()
-        effectManager.toast("HIT")
-
-    }
-
-    private fun updateHearts() {
-        for (i in 0 until maxLives) {
-            hearts[i].setImageResource(if (lives >= i + 1) redHeart else whiteHeart)
-        }
-
-        if (lives < 1) {
-            EffectManager.getInstance().toast("DEATH")
-            lives = maxLives
-            updateHearts()
-        }
+        
+        logicalMap[maxRows - 1][spaceShipColumn] = hero
+        listener.onCellUpdate(maxRows - 1, spaceShipColumn, hero, true, true)
     }
 
     private suspend fun waitForGameResumed() {
-        while (isGamePaused) {
-            delay(100)
-        }
+        while (isGamePaused) { delay(100) }
     }
 
+    private suspend fun pauseAwareDelay(time: Long) {
+        var remaining = time
+        val step = 100L
+        while (remaining > 0 && currentCoroutineContext().isActive) {
+            waitForGameResumed()
+            val currentStep = if (remaining > step) step else remaining
+            delay(currentStep)
+            remaining -= currentStep
+        }
+    }
 }
